@@ -1,0 +1,9 @@
+python-telegram-bot==21.6
+httpx==0.27.2
+python-dotenv==1.0.1
+gspread==6.1.2
+google-auth==2.34.0
+
+# Only needed for the one-off Telegram HTML export importer
+# (parse_telegram_export.py); the bot itself does not import it.
+beautifulsoup4==4.12.3

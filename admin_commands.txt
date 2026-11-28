@@ -1,0 +1,54 @@
+🤖 DALLAS VOLLEYBALL BOT — COMMAND REFERENCE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📣 ANNOUNCEMENTS
+/signup_post — paste your weekly signup email after this command → posts to 📣Анонсы with Sign Up button
+/announce — write your announcement, then reply to it with this → posts to main group
+/announce --beginners — same but posts to beginners group
+/broadcast — write a message, reply to it with this → sends to ALL chats
+
+🗳️ TRAINING POLLS (beginners)
+/post_poll_custom — post poll with your own title and options:
+
+  /post_poll_custom
+  Хочу на тренировку (16-22 июня)!
+  ===
+  Вторник 17 июня, 7/8 вечера (Frisco Флаерз)
+  Четверг 19 июня, 7/8 вечера (Frisco Флаерз)
+  Суббота 21 июня, 10AM (парк Литл Элм)
+  Я за любой день, только в зале
+
+/roster — show current vote counts per option
+
+📊 STATUS & MONITORING
+/status — full signup roster from Google Sheet (main group)
+/mood_all — community health score for all chats (1-10)
+/incidents 20 — last 20 moderation actions across all chats
+/rag_stats — knowledge base chunk counts per chat
+/weather — today's forecast for Plano TX
+/weather saturday — specific day forecast
+/weather this week — 7-day outlook
+
+🧠 TEACH THE BOT
+/learn main Venue changed to Heritage Rec starting July 1
+/learn beginners No training July 4th week
+/learn all !important Maintenance Sunday 2am — brief downtime
+
+⚙️ CHAT SETTINGS (live, no restart needed)
+/list_chats — show all registered chats
+/add_chat -100XXXXXXXXX name role — register new group
+/set_option beginners quorum_poll 8 — change any setting
+/update_mod beginners Be extra gentle with beginners
+/update_assistant main Always mention signup sheet link
+
+👤 PLAYERS
+/profile Valery — AI personality profile from full history
+/unmute 123456789 --main — restore muted player
+/add_admin 987654321 Maxim — grant admin rights
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💬 PLAYERS CAN ASK THE BOT:
+@BotName когда следующая игра? (any language)
+@BotName is there space for Wednesday indoor?
+@BotName погода в субботу утром?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

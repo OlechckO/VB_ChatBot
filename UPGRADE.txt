@@ -1,0 +1,193 @@
+VOLLEYBALL BOT — UPDATED VERSION
+=================================
+
+HOW TO DEPLOY
+-------------
+1. Back up your current folder (keep your .env, google_credentials.json and
+   all *.db files — this update does NOT touch your data or your 45k RAG history).
+
+2. Copy these files over your existing installation, replacing them:
+       bot.py, chat_registry.py, storage.py, rag.py, sheets.py, weather.py,
+       requirements.txt, README.md, .env.template
+       agents/  (whole folder)
+       envutil.py, llm.py, prefilter.py   <- new files, required
+       CLAUDE.md                          <- new: project notes for Claude Code
+
+3. Two files were DELETED because they were dead and broken. Remove them:
+       scheduler.py
+       agents/historian.py
+
+4. pip install -r requirements.txt
+   (python-dotenv and beautifulsoup4 were missing from the old list)
+
+5. py .\bot.py     — same as before.
+
+Your existing registry.db, .env and databases keep working as-is.
+No migration, no re-import.
+
+
+WHAT CHANGED IN .env (all optional)
+-----------------------------------
+AI_MODEL_SMART=claude-sonnet-5   <- was claude-sonnet-4-6.
+                                    Cheaper ($2/$10 vs $3/$15 per 1M tokens)
+                                    and smarter. Revert this line if you prefer.
+AI_MODEL=claude-haiku-4-5        <- the dated suffix is no longer needed.
+TRACE=0                          <- set to 1 to log every message and whether
+                                    the bot decided to answer. Useful for tuning.
+TIMEZONE=America/Chicago         <- Dallas is US Central; this is the correct
+                                    IANA name (there is no "America/Dallas").
+
+Nothing here is required — every value has a working default.
+
+
+BUGS FIXED (these were broken in the version you sent)
+------------------------------------------------------
+1. The bot answered almost every message, including replies between two
+   players. It now speaks only when @mentioned, when someone replies to one
+   of its own messages, or when someone asks the room an actual volleyball
+   question.
+
+2. It invented game dates. The assistant was never told today's date except
+   in sheet-enabled chats, and it decided "past vs upcoming" by weekday number
+   instead of the real date. It now gets the real date on every request, parses
+   real dates from the sheet, and is instructed never to state a date that
+   isn't in its context.
+
+3. /post_poll did not count votes at all — it saved poll state without the
+   options, so every vote was silently discarded and quorum never triggered.
+
+4. Quorum announcements from the Google Sheet were sent to chat_id=0, i.e.
+   nowhere. The background loop detected quorum correctly and the message
+   never arrived.
+
+5. An empty value in .env crashed the bot on startup:
+       ValueError: invalid literal for int() with base 10: ''
+   Note this affects your own .env.template, which ships ADMIN_CHAT_ID= and
+   BEGINNERS_CHAT_ID= empty — a fresh install could not start.
+
+6. Player profiles and chat mood were written to volleyball_bot.db regardless
+   of which chat the message came from, so data from all chats was mixed.
+
+7. Replies were capped at 150 tokens and cut off mid-word. Russian costs 2-3x
+   the tokens English does, so any list of games was truncated.
+
+8. Markdown from the model reached players as literal **asterisks** — replies
+   are sent without a parse_mode.
+
+9. generate_conflict_mediation() raised NameError every time it fired.
+
+10. Quorum notifications to admins failed silently (bare except: pass).
+    Telegram forbids a bot from opening a DM first, so if an admin never sent
+    /start privately, nobody learned quorum was reached. It now logs the reason
+    and falls back to posting in the group.
+
+11. The bot token was written to bot.log in full, on every single line
+    (httpx logs request URLs at INFO). Those loggers are now at WARNING.
+
+12. Ctrl+C left the background polling task pending and dumped an asyncio
+    error. Shutdown is now clean.
+
+13. import_history.py imported a function that does not exist
+    (rag._topic_name) and would crash on first use.
+
+14. Russian keyword matching used dictionary forms, so it missed the forms
+    people actually type: "игра" never matches "игру", "суббота" never matches
+    "субботу". The bot stayed silent on perfectly normal questions.
+
+
+API COST
+--------
+The bot used to send EVERY message to Claude for moderation — "ок", "👍", a
+bare link, all of it. A local prefilter now skips messages that structurally
+cannot be a violation (no letters, link-only, everyday acknowledgements).
+On realistic chat traffic this avoids about 80% of moderation calls.
+It is deliberately NOT a length rule — short insults still get analysed.
+
+All Claude calls now go through llm.py, which adds retries on rate limits and
+server errors (previously any hiccup made the bot go silent) and tracks usage.
+
+New admin command:  /costs   — calls, tokens, estimated spend, and how many
+                               calls the prefilter avoided.
+
+
+NEW COMMANDS
+------------
+/costs        usage and spend since restart          (admin)
+/status       signup roster from the sheet           (admin, any chat)
+/roster       poll vote counts                       (admin, any chat)
+/set_option   change a chat setting live             (admin, any chat)
+/list_chats   list registered chats                  (admin, any chat)
+/add_chat     register a new group                   (admin, any chat)
+/remove_chat  deactivate a chat                      (admin, any chat)
+
+All of these previously existed ONLY inside the admin control chat. Without
+ADMIN_CHAT_ID configured there was no way to register a new group or change a
+stored setting at all — and editing .env does nothing once a chat is already
+in registry.db, because seed_from_env() only ever creates, never updates.
+
+
+SECOND ROUND — 11 SEPTEMBER 2026
+---------------------------------
+Three weeks of your bot.log showed what testing could not.
+
+15. Quorum was compared by weekday name, not by date. The sheet says "Monday"
+    every week, so this week's Monday looked like last week's Monday, the new
+    quorum counted as already announced, and no message went out. The real
+    date was parsed and sitting in the data, simply unused.
+
+16. Past games were announced. There was no date filter at all. On 26 August
+    the bot fired three announcements at once for games that had already been
+    played — they only stayed out of the group because of bug 17.
+    Now: past dates are never announced, and on a cold start with no snapshot
+    the bot stays silent for one polling cycle instead of flooding the chat.
+
+17. A group that becomes a supergroup was lost forever. Telegram issues a new
+    chat_id on that conversion, which is triggered by something as ordinary as
+    granting the bot admin rights. The registry kept the dead ID and the bot
+    went silent in that group with no error anywhere.
+    Now: the bot follows the service message and moves the chat to the new ID
+    by itself, with no restart. Your 26 August log has twelve "Chat not found"
+    failures from exactly this.
+
+Two smaller additions so this cannot strand you again:
+  /add_chat here <name> <role>  registers THIS chat — no ID lookup needed.
+  An admin who @mentions the bot in an unregistered chat now gets one reply
+  with the chat ID and how to register it, instead of silence. Non-admins are
+  still ignored in unknown chats.
+
+New: tests/ — 29 offline checks, no Telegram, Claude or Google calls.
+     Run with: bash tests/run_all.sh
+New: .gitignore — promised last time, missing from the folder. Now present.
+New: ИНСТРУКЦИЯ_ЭЛИ.txt — day-to-day operating notes in Russian.
+
+
+TESTED / NOT TESTED
+-------------------
+Verified live in a test group: trigger behaviour (including staying out of
+replies between two people), dates, Google Sheets reading, poll voting and
+quorum counting, the prefilter, /status, /roster, /set_option, /costs,
+startup and clean shutdown.
+
+NOT verified live — please check these yourself:
+  - the sheet-quorum announcement actually arriving in the group (the code
+    path was fixed but never fired during testing)
+  - /announce and /signup_post
+  - /weather
+  - the warn -> mute -> ban escalation
+
+
+ONE RECOMMENDATION
+------------------
+Moderation still mutes and bans automatically, based on the AI's judgement,
+with no human in the loop. With WARN_BEFORE_MUTE=2 and MUTE_BEFORE_BAN=1, one
+false "severe" classification on someone previously muted removes a real member
+from the group instantly. We left this behaviour unchanged because it is your
+call, not ours — but consider switching it to notify-admins-only.
+
+
+SECURITY NOTE
+-------------
+The zip you originally sent contained .env, google_credentials.json, the
+database files and bot.log — and bot.log had the full bot token on every line.
+Consider rotating the bot token, the Anthropic key and the Google service
+account key. A .gitignore is included so this does not happen again.
